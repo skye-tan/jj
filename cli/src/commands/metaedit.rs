@@ -109,6 +109,17 @@ pub(crate) struct MetaeditArgs {
     )]
     author_timestamp: Option<Timestamp>,
 
+    /// Set the committer date to the given date either human
+    /// readable, eg Sun, 23 Jan 2000 01:23:45 JST) or as a time stamp, eg
+    /// 2000-01-23T01:23:45+09:00)
+    #[arg(
+        long,
+        conflicts_with = "force_rewrite",
+        conflicts_with = "legacy_update_committer_timestamp",
+        value_parser = parse_datetime
+    )]
+    committer_timestamp: Option<Timestamp>,
+
     /// Rewrite the commit, even if no other metadata changed
     ///
     /// This updates the committer timestamp to the current time, as well as the
@@ -204,7 +215,17 @@ pub(crate) fn cmd_metaedit(
                     || rewriter.parents_changed();
 
                 let old_author = rewriter.old_commit().author().clone();
+
                 let mut commit_builder = rewriter.reparent();
+
+                let mut new_committer = commit_builder.committer().clone();
+                if let Some(committer_timestamp) = args.committer_timestamp {
+                    new_committer.timestamp = committer_timestamp;
+
+                    commit_builder = commit_builder.set_committer(new_committer);
+                    rewrite = true;
+                }
+
                 let mut new_author = commit_builder.author().clone();
                 if let Some((name, email)) = args.author.clone() {
                     new_author.name = name;
